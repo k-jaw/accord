@@ -1,0 +1,13 @@
+.venv/
+.env
+.env.*
+!.env.example
+.oci/
+*.pem
+*.key
+__pycache__/
+.pytest_cache/
+.runtime/
+data/public/
+*.egg-info/
+.DS_Store

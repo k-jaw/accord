@@ -1,0 +1,19 @@
+[project]
+name = "accord-contract-review"
+version = "0.2.0"
+description = "Evidence-grounded contract risk and compliance review loop"
+requires-python = ">=3.11"
+dependencies = ["fastapi>=0.115,<1", "uvicorn[standard]>=0.32,<1", "python-multipart>=0.0.20,<1", "pdfplumber>=0.11,<1", "python-docx>=1.1,<2", "httpx>=0.28,<1", "beautifulsoup4>=4.12,<5", "python-dotenv>=1,<2"]
+[project.optional-dependencies]
+oci = ["oci>=2.150,<3", "oracledb>=2.5,<4"]
+dev = ["pytest>=8,<10"]
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+[tool.setuptools.packages.find]
+include = ["app*"]
+[tool.setuptools.package-data]
+app = ["static/*"]
