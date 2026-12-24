@@ -11,6 +11,9 @@ GDPR compliance or SOC 2 assurance.
 
 - [Blog walkthrough](docs/building-contract-review-with-oci-generative-ai.md)
 - [OCI deployment, IAM, and authentication](docs/oci-deployment.md)
+- [Technical notebook](notebooks/accord-contract-review.ipynb)
+- [HTTPS setup](docs/https-setup.md)
+- [Release verification](docs/release-verification.md)
 - [Source repository](https://github.com/k-jaw/accord)
 
 ## Run locally

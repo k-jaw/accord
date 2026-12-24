@@ -1,0 +1,47 @@
+{
+  "tag": "v0.2.0",
+  "commit": "bf863a8985afe5c7206b2b3e1116fb5231bc3c08",
+  "python": "3.13.13",
+  "dependencies": {
+    "fastapi": "0.162.2",
+    "uvicorn": "0.54.0",
+    "oci": "2.190.0",
+    "pydantic": "2.14.3",
+    "pytest": "9.2.0"
+  },
+  "checks": {
+    "pytest": {
+      "exit_code": 0,
+      "summary": "40 passed in 0.78s"
+    },
+    "oci_missing_secret": {
+      "flag_0": "startup rejected before OCI initialization",
+      "flag_1": "startup rejected before OCI initialization"
+    },
+    "http_smoke": {
+      "exit_code": 0,
+      "output": [
+        "Library: 5 documents",
+        "sow-clean.md \u2192 No detected deviations []",
+        "sow-indemnification-cap.md \u2192 Changes required ['LEG-01']",
+        "sow-payment-conflict.md \u2192 Changes required ['FIN-01']",
+        "sow-privacy-gap.md \u2192 Changes required ['SEC-01']",
+        "Reference search: 0 hits",
+        "All HTTP smoke checks passed."
+      ]
+    },
+    "protected_http": {
+      "health": 200,
+      "missing_credentials": 401,
+      "incorrect_credentials": 401,
+      "correct_credentials": 200,
+      "scope": "local loopback with demo provider, not OCI deployment or TLS"
+    }
+  },
+  "not_verified": [
+    "live OCI inference against v0.2.0",
+    "deployed OCI authentication",
+    "OCI load balancer and TLS setup",
+    "clean dependency installation and Docker build"
+  ]
+}

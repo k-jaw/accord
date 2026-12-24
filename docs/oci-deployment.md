@@ -86,9 +86,11 @@ The container needs DNS and outbound TCP 443 to the inference endpoint. Image-pu
 connectivity and inference connectivity are separate checks. Exposing port 8000 in
 the Dockerfile does not open an OCI security rule.
 
-Use a TLS-enabled load balancer or another suitable HTTPS access path forwarding
-to backend port 8000, and limit backend ingress to that path. Basic authentication
-requires TLS for remote use. Configure the OCI HTTP health check explicitly as
+Complete the [HTTPS setup guide](https-setup.md) before remote login. It covers
+load-balancer creation, backend IP and health checks, NSGs, certificate import,
+HTTPS listener, and DNS. It terminates client TLS and forwards HTTP over the
+restricted private network to port 8000. Basic authentication requires TLS for
+remote use; the image itself does not enable TLS. Configure the OCI HTTP health check explicitly as
 `GET /healthz` on port 8000; do not assume OCI imports the Docker health check.
 
 SQLite defaults to `/app/.runtime/acrcr.sqlite3`. Container-local storage is
@@ -128,6 +130,6 @@ again. Confirm the new report records its ID and digest and retains the prior
 review. Its authenticity and effect on the interpretation require human review.
 
 The automated suite uses mocked OCI responses. Live inference, access protection,
-and durable recovery must be checked on your own deployment. The blog describes
-one earlier observed synthetic review; it is not a general accuracy benchmark or
-verification of your instance.
+and durable recovery must be checked on your own deployment. The [release verification record](release-verification.md) distinguishes local
+checks from unverified live OCI and TLS deployment. The blog
+uses deterministic fixture output and makes no release-pinned live OCI claim.

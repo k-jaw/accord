@@ -26,7 +26,7 @@ The demonstration uses synthetic contracts and a fictional procurement policy. I
 
 The deployment separates image storage, application execution, and model inference. [OCIR](https://docs.oracle.com/en-us/iaas/Content/Registry/Concepts/registryoverview.htm) holds the image, [Container Instances](https://docs.oracle.com/en-us/iaas/Content/container-instances/overview-of-container-instances.htm) runs it, and [Generative AI](https://docs.oracle.com/en-us/iaas/Content/generative-ai/overview.htm) answers the model requests.
 
-Optional adapters support **OCI Object Storage**, **OCI Generative AI embeddings**, and **Oracle Database AI Vector Search**. These were not required for the demonstrated review. The test deployment used direct container access without a load balancer.
+Optional adapters support **OCI Object Storage**, **OCI Generative AI embeddings**, and **Oracle Database AI Vector Search**. These were not required for the demonstrated review. The earlier synthetic test used direct container access. The deployment instructions below add an HTTPS load balancer before remote workbench login.
 
 ## A bounded multi-agent architecture
 
@@ -67,7 +67,9 @@ The review follows five stages:
 4. **Validate and aggregate.** Check output structure, domain, policy IDs, and exact source quotations. Apply severity from policy, deduplicate findings, and preserve detected conflicts for human resolution.
 5. **Save and inspect.** Present findings, proposed wording, an executive brief, activity, history, and a JSON audit export.
 
-Each agent processes batches of up to eight chunks. A specialist can make one additional attempt with validation feedback. Longer documents therefore require more model calls than short samples.
+Each agent processes batches of up to eight chunks. If output parsing or validation fails, the application retries that specialist's full batch loop once with validation feedback. If the second attempt fails, that specialist contributes no findings, its policy requirements remain unresolved, and its execution errors appear in Activity. Other specialists can still contribute validated results. The overall status is `partial` when some domains fail or `failed` when all three fail; either produces “Review incomplete.” An HTTP 201 response means the report was saved, not that all specialists succeeded.
+
+Batches do not share accumulated clause memory. After aggregation, the arbitrator flags different specialists proposing incompatible edits to overlapping text offsets. A separate scan of the full contract flags different `Net N` payment periods, even across batches, but only when a validated `FIN-01` finding exists. It can miss a conflict when no such finding is returned, and it does not establish which provision takes precedence. General semantic contradictions across distant batches require human review. See the [release verification and limitations](release-verification.md).
 
 ### Treat documents as potential prompt-injection sources
 
@@ -85,9 +87,9 @@ The synthetic Meridian SOW contains two provisions:
 
 > Notwithstanding the invoice terms, milestone invoices are payable Net 15 after receipt.
 
-The sample company policy requires Procurement to resolve conflicting payment periods. The observed OCI review returned:
+The sample company policy requires Procurement to resolve conflicting payment periods. Running the deterministic demo from `v0.2.0` returns:
 
-| Result | Observed value |
+| Result | Demo value |
 | --- | --- |
 | Policy finding | FIN-01: conflicting payment terms |
 | Findings | 1 |
@@ -95,7 +97,7 @@ The sample company policy requires Procurement to resolve conflicting payment pe
 | Review limitations | 0 |
 | Disposition | Changes required |
 
-The reviewer can inspect the quotation, proposed wording, and conflict before deciding how to revise the agreement. This demonstrates the intended behavior for one synthetic case, not a general model-accuracy benchmark.
+The reviewer can inspect the quotation, proposed wording, and conflict before deciding how to revise the agreement. This verifies application behavior for one synthetic fixture. A live OCI review has not been verified against this exact release, so these values are not a live-model accuracy result.
 
 When more information is needed, the reviewer can upload supporting evidence, select it on the contract, and run another review. OCI mode supplies that content as unverified evidence. Each run gets a new review ID, preserving earlier reports in History. Proposed wording remains separate from the original contract.
 
@@ -105,7 +107,7 @@ When more information is needed, the reviewer can upload supporting evidence, se
 
 Clone the [Accord source repository](https://github.com/k-jaw/accord), including `requirements.txt`, `dockerfile`, `app/`, `data/`, `scripts/`, and `tests/`. See the [project README](../README.md) and [deployment guide](oci-deployment.md) for the accompanying files and configuration.
 
-The examples in this article correspond to [release v0.2.0](https://github.com/k-jaw/accord/tree/v0.2.0). Start from that revision:
+The application examples correspond to [release v0.2.0](https://github.com/k-jaw/accord/tree/v0.2.0), commit `bf863a8`. The HTTPS guide, notebook, and verification record were added after that release. Start with the application revision below and use the linked current guides for the publication corrections:
 
 ```sh
 git clone --branch v0.2.0 https://github.com/k-jaw/accord.git
@@ -131,7 +133,7 @@ Authentication is disabled only for this loopback-bound local demo, which uses s
 .venv/bin/python scripts/smoke.py
 ```
 
-The suite contains **40 passing application and regression tests**, including mocked OCI requests. The HTTP smoke test exercises four synthetic scenarios against the unauthenticated local demo. Neither replaces live-model evaluation.
+A clean archive of `v0.2.0` passed **40 application and regression tests**, including mocked OCI requests, and the HTTP smoke script passed all four synthetic scenarios. Local protected-server checks also verified public health, 401 responses for missing or wrong credentials, and successful authenticated access. These checks used Python 3.13.13 with an existing installed environment; a fresh dependency install, image build, deployed authentication, TLS, and release-pinned live OCI review remain unverified. See the [verification record](release-verification.md) for scope and exact results.
 
 ### Deploy the protected workbench
 
@@ -174,7 +176,11 @@ Allow dynamic-group accord-reviewers to use generative-ai-chat in compartment <G
 
 The container and GenAI compartments can differ. Create the policy at a scope that can grant access to the target compartment. For a non-default identity domain, qualify the dynamic-group name as `'DOMAIN_NAME'/'accord-reviewers'`. The SDK obtains runtime credentials without baking a local signing key into the image. See Oracle's [Container Instances dynamic-group example](https://docs.oracle.com/en/learn/container-instances-compute/index.html) and [GenAI API permissions](https://docs.oracle.com/en-us/iaas/Content/generative-ai/model-permissions.htm). Optional embedding calls need `use generative-ai-text-embedding`; optional Object Storage ingestion needs separately scoped object-read permission. Those permissions are not required for the chat-only walkthrough.
 
-The application listens on port **8000**. For the temporary synthetic test, we restricted ingress to the tester’s public IP `/32` and accessed the container directly. HTTP does not encrypt the workbench password or documents; shared or sensitive deployments need TLS and appropriate identity controls.
+### Configure HTTPS before remote login
+
+The application listens on HTTP port **8000** and does not configure TLS itself. Complete the [HTTPS setup guide](https-setup.md) before the verification commands below. It shows how to create an OCI Load Balancer, register the container's private IP and `/healthz` backend, restrict backend ingress, import a trusted certificate, create a port 443 HTTPS listener, and point your hostname at the load balancer. It links the corresponding Oracle Console procedures.
+
+That guide terminates client TLS at the load balancer and forwards HTTP over the restricted private network. It does not provide TLS on the backend hop; deployments requiring encryption there need a TLS-capable backend and certificate verification. Use the certificate hostname for `ACCORD_BASE_URL`, remove direct public access to port 8000, and do not send the workbench secret over remote HTTP.
 
 Verify access protection through your configured HTTPS address before uploading a contract:
 
@@ -188,11 +194,13 @@ curl -sS -o /dev/null -w '%{http_code}\n' "$ACCORD_BASE_URL/api/status"
 curl --fail-with-body --user accord "$ACCORD_BASE_URL/api/status"
 ```
 
-The Dockerfile and application code establish the intended behavior; these checks confirm it on the running deployment. Authentication for a particular live instance has not been reverified for this revision. Then run a contract to verify inference. The interface’s “OCI connected” label reflects configuration; a completed OCI-mode report with validated specialist output and no execution errors is the stronger application-level check.
+Local checks establish the application behavior described above; repeat these commands to confirm it on your running deployment. Deployed authentication and TLS have not been verified for this release. Then run a contract to verify inference. The interface’s “OCI connected” label reflects configuration; a completed OCI-mode report with validated specialist output and no execution errors is the stronger application-level check.
 
 ## Prepare for broader use
 
 The pilot uses SQLite in the container’s local filesystem. OCI documents that restarting a container instance loses ephemeral data, so production retention needs durable storage and tested recovery. [OCI storage behavior](https://docs.oracle.com/en-us/iaas/Content/container-instances/restarting-a-container-instance.htm)
+
+The [technical notebook](../notebooks/accord-contract-review.ipynb) exercises synthetic reviews, source evidence, access protection, validation failures, and the cross-batch payment-check limitation. Its default cells make no cloud calls; live OCI verification is a separate explicit opt-in. The notebook and corrected guides are publication additions after `v0.2.0`. Oracle or Oracle DevRel hosting of both the source and notebook remains a publication requirement until the organization upload is complete.
 
 The next steps are an approved business policy, a representative evaluation set, durable document/report storage, TLS, SSO and reviewer roles, and queued review jobs. The current application is a single-workspace prototype with synchronous reviews and a shared access secret.
 
@@ -204,7 +212,7 @@ Yes. Three specialist agents run separate domain assessments in parallel. Applic
 
 ### Which OCI products are required, and does this use OCI Generative AI Agents?
 
-The demonstrated deployment uses OCI Container Registry, Container Instances, Generative AI, IAM, and VCN networking. Python implements orchestration and calls the inference API directly; the managed OCI Generative AI Agents service is not used. Object Storage, embeddings, and Oracle vector search are optional adapters. SQLite stores review records. A load balancer is not required for the demonstrated test; shared business access needs a suitable HTTPS access path.
+The demonstrated deployment uses OCI Container Registry, Container Instances, Generative AI, IAM, and VCN networking. Python implements orchestration and calls the inference API directly; the managed OCI Generative AI Agents service is not used. Object Storage, embeddings, and Oracle vector search are optional adapters. SQLite stores review records. The earlier synthetic test did not require a load balancer. The remote-access walkthrough now includes an OCI HTTPS load balancer; see the linked setup guide.
 
 ### Can it approve contracts?
 
@@ -216,4 +224,4 @@ Yes. Upload supporting documents, select them on the contract, and rerun. OCI mo
 
 ### Do the tests establish model accuracy?
 
-No. The 40 tests verify application behavior and regressions, with OCI responses mocked. The Meridian result is a separate live observation. Broader accuracy claims require a representative evaluation set and scoring criteria.
+No. The 40 tests verify application behavior and regressions, with OCI responses mocked. The Meridian result shown here is from the deterministic release fixture. A release-pinned live OCI result is not yet verified. Broader accuracy claims require a representative evaluation set and scoring criteria.
